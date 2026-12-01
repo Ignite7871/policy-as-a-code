@@ -1,0 +1,39 @@
+[project]
+name = "pac-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "en-core-web-sm",
+    "fastapi>=0.165.0",
+    "fastexcel>=0.21.0",
+    "google-genai>=3.6.1",
+    "onnxruntime>=1.32.0",
+    "openpyxl>=3.1.5",
+    "pdfplumber>=0.11.11",
+    "polars>=2.2.0",
+    "psycopg[binary]>=3.3.9",
+    "pydantic>=2.14.4",
+    "pyjwt[crypto]>=2.15.1",
+    "python-docx>=1.2.0",
+    "python-dotenv>=1.2.4",
+    "python-multipart>=0.0.34",
+    "rapidfuzz>=3.14.6",
+    "rapidocr>=3.10.0",
+    "spacy>=3.8.18",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "fpdf2>=2.9.0",
+    "httpx>=0.28.1",
+    "pytest>=9.2.0",
+]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]

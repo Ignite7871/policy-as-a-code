@@ -1,0 +1,16 @@
+# secrets
+.env
+**/.env
+!**/.env.example
+# python
+backend/.venv/
+backend/data/
+__pycache__/
+*.pyc
+.pytest_cache/
+# node
+frontend/node_modules/
+frontend/dist/
+
+# real datasets downloaded for evaluation (never committed)
+/datasets/raw/

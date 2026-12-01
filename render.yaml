@@ -1,0 +1,60 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repository.
+# Secrets marked "sync: false" are asked for once in the Render dashboard; they never live in git.
+services:
+  - type: web
+    name: policy-as-code
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    # The web app is deployed by Vercel (frontend/vercel.json), so only backend changes rebuild this service.
+    buildFilter:
+      paths:
+        - backend/**
+        - samples/**
+        - Dockerfile
+        - .dockerignore
+    envVars:
+      - key: LLM_PROVIDER
+        value: groq,gemini
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: GROQ_VERIFIER_MODEL
+        value: qwen/qwen3.8-27b
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
+      - key: GEMINI_VERIFIER_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_MODELS
+        value: gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite
+      - key: DATABASE_URL          # Supabase -> Connect -> Session pooler (IPv4) connection string
+        sync: false
+      - key: SUPABASE_URL          # https://<project-ref>.supabase.co
+        sync: false
+      - key: SUPABASE_SERVICE_KEY  # Supabase -> Project Settings -> API keys -> secret / service_role key
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: pac-files
+      - key: TOKEN_SECRET          # HMAC key for tokenisation; must stay the same across restarts
+        generateValue: true
+      - key: CHUNK_ROWS            # smaller chunks keep memory under the free plan's 512 MB
+        value: "10000"
+      - key: NER_ENABLED
+        value: "true"
+      - key: DATA_DIR
+        value: /data
+      - key: CORS_ORIGINS
+        value: ""
+      # the Vercel frontend (production and preview addresses) may call this API
+      - key: CORS_ORIGIN_REGEX
+        value: https://policy-as-(a-)?code[a-z0-9-]*\.vercel\.app
+      # set to the Vercel address (e.g. https://policy-as-a-code.vercel.app) so page visits here go there
+      - key: FRONTEND_URL
+        sync: false
