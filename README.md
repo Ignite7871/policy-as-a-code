@@ -48,7 +48,7 @@ fictional example policies written for this project (below).
 
 | What was measured | Result |
 |---|---|
-| LLM rule extraction vs hand-checked rules (policy A, 23 rules, one run) | 23/23 identical; Gate 3 caught the check model reading 3 OR lists as AND; Gate 4 failed on column-only concepts, so it was not published ([details](#llm-extraction-on-the-example-policies)) |
+| LLM rule extraction vs hand-checked rules (3 example policies, 62 rules, one run each) | 59/62 identical. C published with all gates passing; A and B were refused by a gate (A: a scanner limit on column-only concepts; B: the models disagreed on one rule). Gate 3 also caught the check model reading 3 OR lists as AND ([details](#llm-extraction-on-the-example-policies)) |
 | Record decisions on Titanic, UCI Adult, UCI Diabetes (151,917 real records) | 100% correct under all 3 example policies, under 1 s per scan |
 | Person names in real court judgments (TAB, dev split never used for tuning) | 93.7% of mentions found; 7.3% still readable after redaction |
 | Same data + same rule version | Same verdicts every time (evaluation is deterministic; the LLM only sees policy text) |
@@ -280,8 +280,8 @@ each line is a single run and weak evidence on its own.
 | Policy | Rules | Same logic as hand-checked | Same decision | Published? | Run |
 |---|---:|---:|---:|---|---|
 | A (tables) | 23 | 23 | 23 | no: Gate 4 failed (see below) | 2026-12-01 |
-| B (prose) | 23 | not yet run | | | |
-| C (IF/THEN) | 16 | not yet run | | | |
+| B (prose) | 23 | 20 | 23 | no: Gate 3 refused it (see below) | 2026-12-01 |
+| C (IF/THEN) | 16 | 16 | 16 | **yes**, all four gates passed on the first attempt | 2026-12-01 |
 
 What the policy A run showed:
 * **The extraction was exact**: all 23 rules matched the hand-checked logic and decisions, and all six governance
@@ -296,6 +296,18 @@ What the policy A run showed:
   `last_purchase_date` or `last_login`. Other test records expected a work email or a fax number not to count; the
   detectors find any email and any phone number. These are left as found: changing the vocabulary to pass this
   policy's tests would be tuning on the policy that is used to score it.
+
+What the policy B run showed:
+* **Gate 3 refused a rule set that was wrong**, which is its job. For HQ-07 ("location history together with a
+  device ID") the two models' readings differed both ways: one read location history as GPS coordinates. Neither
+  reading contains the other, so there was no safe side to choose, and nothing was published (two attempts).
+* Two further rules would have needed judgements: HR-06 ("next-of-kin details") read more broadly as any person's
+  name or phone number, and HQ-05 read with an email address alongside the email domain. Column-only concepts like
+  these are where the models disagree most; they need concept types, which wait for the held-out policies.
+
+Policy C (numbered IF/THEN lines, no rule IDs) went through cleanly: three identical runs, the check model agreed
+on all 50 input combinations, all 48 generated behaviour tests passed, and the published rules equal the
+hand-checked ones.
 
 ### Other measurements and known limits
 
