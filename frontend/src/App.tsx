@@ -79,6 +79,9 @@ export default function App() {
                 {label}
               </a>
             ))}
+            <a href="https://github.com/Ignite7871/policy-as-a-code" target="_blank" rel="noopener noreferrer">
+              Source code ↗
+            </a>
           </nav>
           <span
             className="health"

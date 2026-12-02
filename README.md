@@ -1,6 +1,6 @@
 # Policy-as-Code: verified PII rules for AI training data
 
-[![CI](https://github.com/Ignite7871/Policy-as-a-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Ignite7871/Policy-as-a-code/actions/workflows/ci.yml)
+[![CI](https://github.com/Ignite7871/policy-as-a-code/actions/workflows/ci.yml/badge.svg)](https://github.com/Ignite7871/policy-as-a-code/actions/workflows/ci.yml)
 [![Live demo](https://img.shields.io/badge/live%20demo-vercel.app-2ea44f)](https://policy-as-a-code.vercel.app)
 
 **Live demo:** https://policy-as-a-code.vercel.app (start with the *How it works* tab). Every visitor gets a private

@@ -24,7 +24,8 @@ from .engine.evaluate import explain_record
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-app = FastAPI(title="Policy-as-Code API", version="0.1.0")
+app = FastAPI(title="Policy-as-Code API", version="0.1.0",
+              description="Source code: https://github.com/Ignite7871/policy-as-a-code")
 app.add_middleware(
     CORSMiddleware, allow_origins=list(settings.cors_origins), allow_origin_regex=settings.cors_origin_regex,
     allow_methods=["*"], allow_headers=["*"],
