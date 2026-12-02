@@ -5,6 +5,7 @@ import csv
 import io
 import logging
 import os
+import re
 import shutil
 import datetime as dt
 import tempfile
@@ -153,7 +154,18 @@ async def _check_own_keys(groq_key: str, gemini_key: str) -> None:
             except httpx.HTTPError:
                 raise HTTPException(503, f"Could not reach {label} to check your key. Try again in a minute.") from None
             if r.status_code in (400, 401, 403):
-                raise HTTPException(400, f"{label} rejected your API key. Check it, or remove it to use the shared quota.")
+                try:
+                    err = r.json().get("error") or {}
+                    msg = str(err.get("message") if isinstance(err, dict) else err)[:200]
+                except ValueError:
+                    msg = ""
+                for k in (groq_key, gemini_key):  # providers don't echo keys, but never risk it
+                    if k:
+                        msg = msg.replace(k, "[your key]")
+                invalid = r.status_code == 401 or re.search(r"api.?key|invalid_api_key|API_KEY_INVALID", msg, re.I)
+                if invalid:
+                    raise HTTPException(400, f"{label} rejected your API key. Check it, or remove it to use the shared quota.")
+                raise HTTPException(400, f"{label} refused the key check from this server ({r.status_code}): {msg}")
 
 
 @app.post("/api/policies", status_code=202)
