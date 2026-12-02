@@ -384,8 +384,7 @@ app shows a "waking the server" notice and fills in by itself once it answers.
 Free-tier limits to know about:
 * Render free: 512 MB RAM and a shared CPU, and it **sleeps after 15 minutes idle** (the first request after that takes
   about a minute). The Supabase job (step 8) calls it every 10 minutes, so it stays awake; one always-on service
-  fits in Render's 750 free hours a month. The `Keep live demo warm` GitHub Actions job is a second option, but it only
-  runs while this repository is public: a private repository's 2,000 free Actions minutes a month would not cover it.
+  fits in Render's 750 free hours a month.
   A scan running when the server restarts is marked "interrupted"; start it again. Keep datasets to tens of thousands
   of rows here; the 10-lakh-row target needs a bigger instance.
 * Supabase free: 500 MB database and 1 GB file storage. The project **pauses after a week without activity**
