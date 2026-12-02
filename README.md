@@ -393,3 +393,9 @@ Free-tier limits to know about:
   (30 an hour by default).
 * Groq free: per-minute token limits. A policy compile may pause for up to a minute between calls, and it falls
   back to Gemini when Groq's limit is reached.
+
+## Licence
+
+The code is released under the [MIT License](LICENSE). The sample datasets in `samples/datasets/` keep their own
+licences (CC BY 4.0 for the UCI sets, MIT for TAB, and so on), listed with their sources in
+[`samples/datasets/SOURCES.md`](samples/datasets/SOURCES.md).
