@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, type Element, type Policy } from '../api'
+import { loadOwnKeys, saveOwnKeys, type OwnKeys } from '../ownKeys'
 import { DecisionChip, DropZone, ErrorBox, Progress, StatusChip, fmt, go, useLoad } from '../ui'
 
 export function PoliciesPage() {
@@ -60,6 +61,7 @@ export function PoliciesPage() {
           }
         />
         <ErrorBox msg={err} />
+        <OwnKeysPanel />
       </section>
       {examples.data && examples.data.length > 0 && (
         <section className="card">
@@ -70,7 +72,7 @@ export function PoliciesPage() {
           <p className="muted" style={{ marginTop: 0 }}>
             Three example policies in different layouts. <b>Add</b> one to scan datasets straight away: it uses a
             hand-checked rule set and no LLM. Or download the PDF and upload it above to watch the LLM extraction and the four
-            gates run (the free LLM tier allows only a few compiles a day).
+            gates run (the shared free LLM tier allows only a few compiles a day, or use your own keys above).
           </p>
           <div className="examples">
             {examples.data.map((x) => (
@@ -141,6 +143,81 @@ export function PoliciesPage() {
         )}
       </section>
     </>
+  )
+}
+
+function OwnKeysPanel() {
+  const [keys, setKeys] = useState<OwnKeys>(loadOwnKeys)
+  const [saved, setSaved] = useState<OwnKeys>(loadOwnKeys)
+  const active = Boolean(saved.groq)
+  const dirty = keys.groq.trim() !== saved.groq || keys.gemini.trim() !== saved.gemini
+
+  function save(k: OwnKeys) {
+    saveOwnKeys(k)
+    const now = loadOwnKeys()
+    setKeys(now)
+    setSaved(now)
+  }
+
+  return (
+    <details className="own-keys" open={active || undefined}>
+      <summary>
+        Use your own API keys <span className="muted">(optional, no daily limit)</span>
+        {active && <span className="chip ok" style={{ marginLeft: 8 }}>your keys in use</span>}
+      </summary>
+      <p className="muted" style={{ margin: '8px 0 10px' }}>
+        Uploads normally share a small free LLM quota (a few a day). With your own free keys there is no daily limit.
+        They are saved only in this browser, sent only with policy uploads, and used for that upload alone: the server
+        never stores or logs them. A <b>Groq</b> key is required, because the independent check (Gate 3) runs on Groq;
+        a Gemini key is an optional backup.
+      </p>
+      <div className="own-keys-grid">
+        <label className="field">
+          <span>
+            Groq API key ·{' '}
+            <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">
+              get one free ↗
+            </a>
+          </span>
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="gsk_…"
+            value={keys.groq}
+            onChange={(e) => setKeys({ ...keys, groq: e.target.value })}
+          />
+        </label>
+        <label className="field">
+          <span>
+            Gemini API key (optional) ·{' '}
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+              get one free ↗
+            </a>
+          </span>
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="AIza…"
+            value={keys.gemini}
+            onChange={(e) => setKeys({ ...keys, gemini: e.target.value })}
+          />
+        </label>
+      </div>
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn primary sm" disabled={!dirty || (!keys.groq.trim() && Boolean(keys.gemini.trim()))} onClick={() => save(keys)}>
+          Save in this browser
+        </button>
+        {(saved.groq || saved.gemini) && (
+          <button className="btn sm" onClick={() => save({ groq: '', gemini: '' })}>
+            Forget my keys
+          </button>
+        )}
+        {!keys.groq.trim() && keys.gemini.trim() && <span className="muted">A Groq key is needed too.</span>}
+        {active && !dirty && <span className="muted">Keys are checked when you upload.</span>}
+      </div>
+    </details>
   )
 }
 

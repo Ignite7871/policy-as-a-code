@@ -1,3 +1,4 @@
+import { ownKeyHeaders } from './ownKeys'
 import { accessToken } from './session'
 
 // Thin client for the FastAPI backend. In dev, Vite proxies /api to localhost:8000.
@@ -244,7 +245,7 @@ export const api = {
   uploadPolicy: (file: File) => {
     const fd = new FormData()
     fd.append('file', file)
-    return req<Policy>('/api/policies', { method: 'POST', body: fd })
+    return req<Policy>('/api/policies', { method: 'POST', body: fd, headers: ownKeyHeaders() })
   },
   runs: () => req<Run[]>('/api/runs'),
   run: (id: string) => req<Run>(`/api/runs/${id}`),

@@ -266,9 +266,11 @@ def last_audit_seq(owner: str) -> int:
 
 
 def policies_created_since(owner: str, since: str, exclude_llm: str = "") -> int:
-    """Policies uploaded by this workspace since ``since`` (examples, which use no LLM, are excluded by their llm)."""
+    """Policies compiled on the shared LLM quota by this workspace since ``since``. Examples (no LLM) and uploads made
+    with the visitor's own API keys (their llm ends with "your key") are not counted."""
     return int(_fetchone("SELECT COUNT(*) AS n FROM policies WHERE owner_id = ? AND created_at >= ? "
-                         "AND (llm IS NULL OR llm <> ?)", (owner, since, exclude_llm))["n"])
+                         "AND (llm IS NULL OR (llm <> ? AND llm NOT LIKE ?))",
+                         (owner, since, exclude_llm, "%your key"))["n"])
 
 
 # ---------------------------------------------------------------------------- audit

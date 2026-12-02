@@ -28,20 +28,39 @@ executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="job")
 
 
 # ---------------------------------------------------------------------------- policies
-def compile_policy_job(pid: str, filename: str, data: bytes) -> None:
+def _scrub(text: str, secrets: tuple[str, ...]) -> str:
+    """Remove a visitor's API keys from any text before it is stored (errors can echo request details)."""
+    for s in secrets:
+        if s:
+            text = text.replace(s, "[your key]")
+    return text
+
+
+def compile_policy_job(pid: str, filename: str, data: bytes, llm=None, own_keys: tuple[str, ...] = ()) -> None:
+    """``llm`` is a client built from the visitor's own keys (``own_keys``), or None for the shared server client."""
+    from .llm import own_keys_in_use
+
+    with own_keys_in_use(own_keys):  # server logs blank the keys out while this job runs
+        _compile_policy_job(pid, filename, data, llm, own_keys)
+
+
+def _compile_policy_job(pid: str, filename: str, data: bytes, llm, own_keys: tuple[str, ...]) -> None:
     try:
         store.update_policy(pid, message="Reading document (photos and scans are read with OCR, which takes longer)" if filename.lower().endswith(IMAGE_SUFFIXES) else "Reading document", progress=0.02)
         parsed = parse_policy(filename, data)
         src = store.policy_dir(pid) / "source.txt"
         src.write_text(parsed.text, encoding="utf-8")
         blobs.put_many([src])
-        llm = get_llm()
-        store.update_policy(pid, llm=llm.name)
+        own = llm is not None
+        if llm is None:
+            llm = get_llm()
+        label = " · your key" if own else ""
+        store.update_policy(pid, llm=llm.name + label)
         before = dict(getattr(llm, "used", {}))
         res = compile_policy(parsed, llm, progress=lambda p, m: store.update_policy(pid, progress=round(p, 3), message=m))
         used = {m: n - before.get(m, 0) for m, n in getattr(llm, "used", {}).items() if n - before.get(m, 0) > 0}
         if used:
-            store.update_policy(pid, llm=", ".join(f"{m} ×{n}" for m, n in used.items()))
+            store.update_policy(pid, llm=", ".join(f"{m} ×{n}" for m, n in used.items()) + label)
         gates = [g.to_dict() for g in res.gates]
         code = store.policy_code_key(res.ir.policy_id if res.ir and res.ir.policy_id else Path(filename).stem)[:80]
         name = (res.ir.policy_name if res.ir and res.ir.policy_name else Path(filename).stem)[:200]
@@ -53,24 +72,27 @@ def compile_policy_job(pid: str, filename: str, data: bytes) -> None:
                 message=f"Published as version {version}", error=None,
             )
             store.audit("policy_published", policy_id=pid, policy_code=code, version=version, rules=len(res.ir.rules),
-                        gates={g["gate"]: g["passed"] for g in gates}, vote=res.vote, attempts=res.attempts, llm=llm.name,
+                        gates={g["gate"]: g["passed"] for g in gates}, vote=res.vote, attempts=res.attempts, llm=llm.name, own_key=own,
                         gate3_method=GATE3_METHOD, judgements=[j["text"] for j in res.judgements])
         else:
             store.update_policy(
                 pid, status="failed", policy_code=code, name=name, gates=gates,
                 ir=json.loads(res.ir.model_dump_json()) if res.ir else None,
                 rule_count=len(res.ir.rules) if res.ir else 0, progress=1.0,
-                message="Not published: a gate failed. The previous version stays active.", error=res.error,
+                message="Not published: a gate failed. The previous version stays active.",
+                error=_scrub(res.error or "", own_keys) or None,
             )
-            store.audit("policy_rejected", policy_id=pid, policy_code=code, error=res.error,
+            store.audit("policy_rejected", policy_id=pid, policy_code=code, error=_scrub(res.error or "", own_keys) or None,
                         gates={g["gate"]: g["passed"] for g in gates}, attempts=res.attempts)
     except (LLMError, ValueError) as e:
-        store.update_policy(pid, status="failed", progress=1.0, message="Failed", error=str(e))
-        store.audit("policy_failed", policy_id=pid, error=str(e))
+        msg = _scrub(str(e), own_keys)
+        store.update_policy(pid, status="failed", progress=1.0, message="Failed", error=msg)
+        store.audit("policy_failed", policy_id=pid, error=msg)
     except Exception as e:  # pragma: no cover - defensive
-        log.exception("policy job crashed")
-        store.update_policy(pid, status="failed", progress=1.0, message="Crashed", error=f"{e}\n{traceback.format_exc()[-1500:]}")
-        store.audit("policy_failed", policy_id=pid, error=str(e))
+        log.error("policy job crashed: %s", _scrub(f"{type(e).__name__}: {e}", own_keys))
+        msg = _scrub(f"{e}\n{traceback.format_exc()[-1500:]}", own_keys)
+        store.update_policy(pid, status="failed", progress=1.0, message="Crashed", error=msg)
+        store.audit("policy_failed", policy_id=pid, error=_scrub(str(e), own_keys))
 
 
 def policy_verification(policy: dict) -> dict:

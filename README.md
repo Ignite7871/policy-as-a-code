@@ -54,18 +54,32 @@ fictional example policies written for this project (below).
 | Person names in real court judgments (TAB, dev split never used for tuning) | 93.7% of mentions found; 7.3% still readable after redaction |
 | Same data + same rule version | Same verdicts every time (evaluation is deterministic; the LLM only sees policy text) |
 | Workspaces | Each visitor's policies, scans, exceptions and audit log are private (tested: another user gets 404 on every id) |
-| Test suite | 64 offline tests (mock LLM), run on every push by CI |
+| Test suite | 66 offline tests (mock LLM), run on every push by CI |
 
 **Honest limits** (details further down): the example policies were written alongside the product, so they are not
 an unseen test set (a held-out protocol is in [`samples/heldout/PROTOCOL.md`](samples/heldout/PROTOCOL.md)). Gate 3
-cannot catch a mistake that both models make the same way. The free LLM tier allows only a few policy compiles a
-day, though scans use no LLM at all.
+cannot catch a mistake that both models make the same way. The shared free LLM tier allows only a few policy compiles
+a day (visitors can add their own free keys to lift that), though scans use no LLM at all.
+
+## Screenshots
+
+**A scan result:** every record gets PASS, FLAG (fixed automatically) or BLOCK, with the rule that fired and why.
+
+![Scan result: 276 court-judgment paragraphs, 147 PASS, 87 FLAG (85 fixed automatically), 42 BLOCK](docs/screenshots/scan-result.png)
+
+**Scan history** across the real public datasets, and **policies** with their published, versioned rule sets:
+
+![Scan history: Titanic, UCI Adult, UCI Diabetes and court-judgment paragraphs scanned under one policy](docs/screenshots/scans.png)
+
+![Policies page: three example policies and their published rule sets](docs/screenshots/policies.png)
 
 ## Try it in two minutes
 
 1. Open the [live demo](https://policy-as-a-code.vercel.app). Your browser gets its own empty, private workspace.
 2. **Policies**: click **Add** on an example policy (instant, hand-checked rules), or download its PDF and upload it to
-   watch the LLM extraction and the four gates run.
+   watch the LLM extraction and the four gates run. Uploads share a small free LLM quota; to skip it, open **Use your
+   own API keys** under the upload box and paste a free [Groq key](https://console.groq.com/keys) (a Gemini key is an
+   optional backup).
 3. **How it works**: start a live scan of a real public dataset and follow it through the system, with the audit
    feed and the API calls shown as they happen.
 4. **Scans**: open the result: per-record verdicts, which rule fired and why, and downloads of the approved dataset,
@@ -174,6 +188,11 @@ PDF/DOCX/image ─▶ parse (OCR) ─▶ LLM rules ×3 ─▶ vote  CSV/XLSX/Par
 * The workspace lives in the browser's storage: clearing the site's data starts a new, empty workspace.
 * Free LLM capacity is shared, so each workspace may upload `POLICY_UPLOADS_PER_DAY` policies a day (default 3).
   Adding an example uses no LLM and doesn't count.
+* **Own API keys:** a visitor can instead compile on their own free keys (Groq required, because Gate 3's trusted
+  check model runs on Groq; Gemini optional). The keys stay in the browser's local storage and are sent only with
+  policy uploads, as the `X-Groq-Key` / `X-Gemini-Key` headers. The server checks them with one model-list call, uses
+  them for that upload only, and never stores them: they are blanked out of error messages and of every server log
+  line while the job runs. Such uploads don't count toward the daily limit (`tests/test_own_keys.py`).
 * With `AUTH=none` (the default without `SUPABASE_URL`), everyone shares the workspace `local`.
 
 ## Layout
@@ -326,7 +345,7 @@ hand-checked ones.
   PDFs. It takes about 8 s per page on a laptop CPU and needs about 200 MB extra memory while it runs; Render's free
   server has a fraction of one CPU, so expect a few minutes for a multi-page scan there.
 * Free-tier LLM capacity is the bottleneck: Groq's free tier caps tokens per minute and per hour, so expect a few
-  policy compiles a day across all users. Scanning datasets uses no LLM calls.
+  policy compiles a day across all users, unless visitors use their own keys. Scanning datasets uses no LLM calls.
 
 ## Deploying: frontend on Vercel, API on Render, data on Supabase (all free)
 

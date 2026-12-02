@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Annotated
 
 import polars as pl
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -23,6 +23,9 @@ from .config import settings
 from .engine.evaluate import explain_record
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+from .llm import install_log_scrubber  # noqa: E402
+
+install_log_scrubber()  # visitors' own API keys never reach the server log
 
 app = FastAPI(title="Policy-as-Code API", version="0.1.0",
               description="Source code: https://github.com/Ignite7871/policy-as-a-code")
@@ -38,6 +41,7 @@ Owner = Annotated[str, Depends(auth.current_owner)]
 
 @app.on_event("startup")
 def _recover_interrupted_jobs() -> None:
+    install_log_scrubber()  # again, now that uvicorn's log handlers exist
     n1, n2 = store.mark_interrupted()
     if n1 or n2:
         store.audit("jobs_interrupted", policies=n1, runs=n2)
@@ -104,7 +108,8 @@ def _check_upload_quota(owner: str) -> None:
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).isoformat(timespec="seconds")
     if store.policies_created_since(owner, since, exclude_llm=pipeline.EXAMPLE_LLM) >= limit:
         raise HTTPException(429, f"Each workspace can upload {limit} policies a day, because the free LLM capacity is "
-                                 "shared. Try again tomorrow, or add an example policy, which needs no LLM.")
+                                 "shared. Add your own free API keys below the upload box (no daily limit), try again "
+                                 "tomorrow, or add an example policy, which needs no LLM.")
 
 
 @app.get("/api/examples")
@@ -127,21 +132,62 @@ def add_example(key: str, owner: Owner) -> dict:
     if key.upper() not in pipeline.EXAMPLE_PDFS:
         raise HTTPException(404, "Unknown example")
     return pipeline.add_example_policy(key.upper(), owner)
+async def _check_own_keys(groq_key: str, gemini_key: str) -> None:
+    """Reject a mistyped or revoked key at upload time, before a compile job starts. Keys are never logged."""
+    import httpx
+
+    if not groq_key:
+        raise HTTPException(400, "A Groq key is needed to use your own keys: the independent check (Gate 3) runs on "
+                                 "Groq. A Gemini key on its own is not enough.")
+    for k in (groq_key, gemini_key):
+        if k and (len(k) > 200 or not k.isascii() or any(c.isspace() for c in k)):
+            raise HTTPException(400, "That does not look like an API key (check for spaces or a partial copy).")
+    checks = [("Groq", "https://api.groq.com/openai/v1/models", {"Authorization": f"Bearer {groq_key}"})]
+    if gemini_key:
+        checks.append(("Gemini", "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
+                       {"x-goog-api-key": gemini_key}))
+    async with httpx.AsyncClient(timeout=15) as client:
+        for label, url, headers in checks:
+            try:
+                r = await client.get(url, headers=headers)
+            except httpx.HTTPError:
+                raise HTTPException(503, f"Could not reach {label} to check your key. Try again in a minute.") from None
+            if r.status_code in (400, 401, 403):
+                raise HTTPException(400, f"{label} rejected your API key. Check it, or remove it to use the shared quota.")
+
+
 @app.post("/api/policies", status_code=202)
-async def upload_policy(owner: Owner, file: UploadFile = File(...)) -> dict:
+async def upload_policy(owner: Owner, request: Request, file: UploadFile = File(...)) -> dict:
     name = Path(file.filename or "policy").name
     if not name.lower().endswith(POLICY_EXT):
         raise HTTPException(400, f"Policy must be one of {', '.join(POLICY_EXT)}")
     data = await file.read()
     if len(data) > MAX_POLICY_BYTES:
         raise HTTPException(413, "Policy file is larger than 20 MB")
-    _check_upload_quota(owner)
+    # The visitor's own keys (optional): used for this upload only, never stored. They lift the daily limit.
+    groq_key = request.headers.get("x-groq-key", "").strip()
+    gemini_key = request.headers.get("x-gemini-key", "").strip()
+    client, own_keys = None, ()
+    if groq_key or gemini_key:
+        await _check_own_keys(groq_key, gemini_key)
+        from . import llm as llm_mod
+
+        try:
+            client = llm_mod.client_for_keys(groq_key, gemini_key)
+        except llm_mod.LLMError:
+            raise HTTPException(400, "Could not set up your API keys.") from None
+        own_keys = (groq_key, gemini_key)
+    else:
+        _check_upload_quota(owner)
     p = store.create_policy(name, owner)
+    if client is not None:  # marked at once, so the daily limit never counts it (see store.policies_created_since)
+        store.update_policy(p["id"], llm="waiting · your key")
+        p = store.get_policy(p["id"], owner) or p
     src = store.policy_dir(p["id"]) / f"source{Path(name).suffix.lower()}"
     src.write_bytes(data)
     blobs.put_many([src])
-    store.audit("policy_uploaded", policy_id=p["id"], filename=name, bytes=len(data))
-    pipeline.executor.submit(pipeline.compile_policy_job, p["id"], name, data)
+    store.audit("policy_uploaded", policy_id=p["id"], filename=name, bytes=len(data), own_key=client is not None)
+    pipeline.executor.submit(pipeline.compile_policy_job, p["id"], name, data, client, own_keys)
     return p
 
 

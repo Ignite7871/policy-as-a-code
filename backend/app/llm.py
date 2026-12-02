@@ -4,7 +4,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
+from collections import Counter
 from typing import Callable, Protocol
 
 from .config import settings
@@ -380,6 +382,72 @@ def _make(provider: str):
 
         return golden_mock()
     raise LLMError(f"Unknown LLM provider {provider!r}")
+
+
+_secrets: Counter[str] = Counter()  # visitors' keys in use right now (by job count); the log filter blanks them out
+_secrets_lock = threading.Lock()
+
+
+def scrub(text: str) -> str:
+    with _secrets_lock:
+        for s in _secrets:
+            text = text.replace(s, "[your key]")
+    return text
+
+
+class _ScrubFilter(logging.Filter):
+    """Removes any visitor's key from log lines (provider errors can echo the key back)."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if not _secrets:
+            return True
+        record.msg, record.args = scrub(record.getMessage()), None
+        if record.exc_info and not record.exc_text:
+            record.exc_text = logging.Formatter().formatException(record.exc_info)
+        if record.exc_text:
+            record.exc_text = scrub(record.exc_text)
+        return True
+
+
+def install_log_scrubber() -> None:
+    """Attach the filter to every handler that writes server logs (root and uvicorn)."""
+    f = _ScrubFilter()
+    for name in ("", "uvicorn", "uvicorn.error", "uvicorn.access"):
+        for h in logging.getLogger(name).handlers:
+            if not any(isinstance(x, _ScrubFilter) for x in h.filters):
+                h.addFilter(f)
+
+
+class own_keys_in_use:
+    """``with own_keys_in_use(keys):`` while a visitor's keys are used, so the log filter can blank them out."""
+
+    def __init__(self, keys: tuple[str, ...]):
+        self.keys = {k for k in keys if k}
+
+    def __enter__(self):
+        with _secrets_lock:
+            _secrets.update(self.keys)  # Counter: the same key in two jobs stays until both end
+        return self
+
+    def __exit__(self, *exc):
+        with _secrets_lock:
+            _secrets.subtract(self.keys)
+            for k in [k for k, n in _secrets.items() if n <= 0]:
+                del _secrets[k]
+        return False
+
+
+def client_for_keys(groq_key: str, gemini_key: str = "") -> LLMClient:
+    """A client that runs on a visitor's own API keys, for one upload only (never the shared server client).
+
+    Groq is required: the independent check (Gate 3) only trusts Qwen on Groq. Gemini is an optional backup for the
+    main extraction. The keys live only in this client object; they are never stored, logged or put in the audit log.
+    """
+    clients: list = [OpenAICompatClient("groq", "https://api.groq.com/openai/v1", groq_key, settings.groq_models,
+                                        verifier_model=settings.groq_verifier_model, tpm=settings.groq_tpm)]
+    if gemini_key:
+        clients.append(GeminiClient(gemini_key, settings.gemini_models))
+    return clients[0] if len(clients) == 1 else ChainClient(clients)
 
 
 _client: LLMClient | None = None
