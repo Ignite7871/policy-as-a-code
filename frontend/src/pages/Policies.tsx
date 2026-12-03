@@ -159,46 +159,39 @@ function OwnKeysPanel() {
   }
 
   return (
-    <details className="own-keys" open={Boolean(saved) || undefined}>
-      <summary>
-        Use your own Groq API key <span className="muted">(optional, no daily limit)</span>
-        {saved && <span className="chip ok" style={{ marginLeft: 8 }}>your key in use</span>}
-      </summary>
-      <p className="muted" style={{ margin: '8px 0 10px' }}>
-        Uploads normally share a small free LLM quota (a few a day). With your own free Groq key there is no daily limit.
-        It is saved only in this browser, sent only with policy uploads, and used for that upload alone: the server never
-        stores or logs it.
-      </p>
-      <div className="own-keys-grid">
-        <label className="field">
-          <span>
-            Groq API key ·{' '}
-            <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">
-              get one free ↗
-            </a>
-          </span>
-          <input
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="gsk_…"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-          />
-        </label>
+    <div className="own-keys">
+      <div className="own-keys-head">
+        <b>Your own Groq API key</b>
+        <span className="muted">optional · removes the daily upload limit</span>
+        {saved && <span className="chip ok">your key in use</span>}
       </div>
-      <div className="row" style={{ marginTop: 10 }}>
+      <div className="own-keys-row">
+        <input
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Paste a Groq key (gsk_…)"
+          aria-label="Groq API key"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+        />
         <button className="btn primary sm" disabled={!dirty} onClick={() => save(key)}>
-          Save in this browser
+          Save
         </button>
         {saved && (
           <button className="btn sm" onClick={() => save('')}>
-            Forget my key
+            Forget
           </button>
         )}
-        {saved && !dirty && <span className="muted">The key is checked when you upload.</span>}
+        <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">
+          Get a free key ↗
+        </a>
       </div>
-    </details>
+      <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>
+        Uploads normally share a small free LLM quota (a few a day). Your key is saved only in this browser, sent only
+        with policy uploads, checked when you upload, and never stored or logged by the server.
+      </p>
+    </div>
   )
 }
 

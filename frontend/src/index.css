@@ -103,9 +103,10 @@ input[type='text'], input[type='date'], input[type='search'], select {
 input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
 label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 input[type='password'] { border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 7px 10px; min-width: 0; font-family: var(--mono); }
-.own-keys { border-top: 1px solid var(--line); padding-top: 12px; font-size: 13.5px; }
-.own-keys summary { cursor: pointer; font-weight: 500; }
-.own-keys-grid { display: grid; grid-template-columns: minmax(0, 520px); gap: 12px; }
+.own-keys { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 8px; font-size: 13.5px; }
+.own-keys-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.own-keys-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.own-keys-row input { flex: 1 1 280px; max-width: 460px; }
 
 .drop { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 22px; text-align: center; color: var(--muted); cursor: pointer; background: var(--surface-2); transition: border-color .15s; }
 .drop:hover, .drop.over { border-color: var(--accent); color: var(--fg); }

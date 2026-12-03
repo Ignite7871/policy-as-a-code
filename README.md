@@ -77,8 +77,8 @@ a day (visitors can add their own free keys to lift that), though scans use no L
 
 1. Open the [live demo](https://policy-as-a-code.vercel.app). Your browser gets its own empty, private workspace.
 2. **Policies**: click **Add** on an example policy (instant, hand-checked rules), or download its PDF and upload it to
-   watch the LLM extraction and the four gates run. Uploads share a small free LLM quota; to skip it, open **Use your
-   own Groq API key** under the upload box and paste a free [Groq key](https://console.groq.com/keys).
+   watch the LLM extraction and the four gates run. Uploads share a small free LLM quota; to skip it, paste a free
+   [Groq key](https://console.groq.com/keys) into the **Your own Groq API key** field under the upload box.
 3. **How it works**: start a live scan of a real public dataset and follow it through the system, with the audit
    feed and the API calls shown as they happen.
 4. **Scans**: open the result: per-record verdicts, which rule fired and why, and downloads of the approved dataset,
