@@ -109,7 +109,7 @@ def _check_upload_quota(owner: str) -> None:
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).isoformat(timespec="seconds")
     if store.policies_created_since(owner, since, exclude_llm=pipeline.EXAMPLE_LLM) >= limit:
         raise HTTPException(429, f"Each workspace can upload {limit} policies a day, because the free LLM capacity is "
-                                 "shared. Add your own free API keys below the upload box (no daily limit), try again "
+                                 "shared. Add your own free Groq API key below the upload box (no daily limit), try again "
                                  "tomorrow, or add an example policy, which needs no LLM.")
 
 
