@@ -19,7 +19,7 @@ services:
         - .dockerignore
     envVars:
       - key: LLM_PROVIDER
-        value: groq,gemini
+        value: groq              # Gemini refuses calls from the Singapore region
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_MODEL

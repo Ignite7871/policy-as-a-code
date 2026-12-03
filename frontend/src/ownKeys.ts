@@ -1,28 +1,26 @@
-// Visitors may compile policies on their own free API keys instead of the shared quota.
-// The keys stay in this browser's local storage and are sent only with policy uploads (as request headers).
-// The server uses them for that upload and never stores or logs them.
+// Visitors may compile policies on their own free Groq key instead of the shared quota.
+// The key stays in this browser's local storage and is sent only with policy uploads (as a request header).
+// The server uses it for that upload and never stores or logs it.
+// (Gemini is not offered: Google refuses Gemini API calls from the live server's region.)
 const GROQ = 'pac.ownGroqKey'
-const GEMINI = 'pac.ownGeminiKey'
+const OLD_GEMINI = 'pac.ownGeminiKey' // offered briefly; removed from browsers that saved one
 
-export type OwnKeys = { groq: string; gemini: string }
-
-export function loadOwnKeys(): OwnKeys {
+export function loadOwnKey(): string {
   try {
-    return { groq: localStorage.getItem(GROQ) ?? '', gemini: localStorage.getItem(GEMINI) ?? '' }
+    localStorage.removeItem(OLD_GEMINI)
+    return localStorage.getItem(GROQ) ?? ''
   } catch {
-    return { groq: '', gemini: '' }
+    return ''
   }
 }
 
-export function saveOwnKeys(k: OwnKeys): void {
-  const set = (name: string, v: string) => (v.trim() ? localStorage.setItem(name, v.trim()) : localStorage.removeItem(name))
-  set(GROQ, k.groq)
-  set(GEMINI, k.gemini)
+export function saveOwnKey(key: string): void {
+  if (key.trim()) localStorage.setItem(GROQ, key.trim())
+  else localStorage.removeItem(GROQ)
 }
 
-/** Headers for a policy upload: empty when no Groq key is saved (a Gemini key alone is not used). */
+/** Headers for a policy upload: empty when no key is saved. */
 export function ownKeyHeaders(): Record<string, string> {
-  const k = loadOwnKeys()
-  if (!k.groq) return {}
-  return k.gemini ? { 'X-Groq-Key': k.groq, 'X-Gemini-Key': k.gemini } : { 'X-Groq-Key': k.groq }
+  const k = loadOwnKey()
+  return k ? { 'X-Groq-Key': k } : {}
 }

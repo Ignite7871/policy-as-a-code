@@ -105,8 +105,7 @@ label.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 input[type='password'] { border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 7px 10px; min-width: 0; font-family: var(--mono); }
 .own-keys { border-top: 1px solid var(--line); padding-top: 12px; font-size: 13.5px; }
 .own-keys summary { cursor: pointer; font-weight: 500; }
-.own-keys-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 720px) { .own-keys-grid { grid-template-columns: 1fr; } }
+.own-keys-grid { display: grid; grid-template-columns: minmax(0, 520px); gap: 12px; }
 
 .drop { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 22px; text-align: center; color: var(--muted); cursor: pointer; background: var(--surface-2); transition: border-color .15s; }
 .drop:hover, .drop.over { border-color: var(--accent); color: var(--fg); }

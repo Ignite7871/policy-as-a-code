@@ -78,8 +78,7 @@ a day (visitors can add their own free keys to lift that), though scans use no L
 1. Open the [live demo](https://policy-as-a-code.vercel.app). Your browser gets its own empty, private workspace.
 2. **Policies**: click **Add** on an example policy (instant, hand-checked rules), or download its PDF and upload it to
    watch the LLM extraction and the four gates run. Uploads share a small free LLM quota; to skip it, open **Use your
-   own API keys** under the upload box and paste a free [Groq key](https://console.groq.com/keys) (a Gemini key is an
-   optional backup).
+   own Groq API key** under the upload box and paste a free [Groq key](https://console.groq.com/keys).
 3. **How it works**: start a live scan of a real public dataset and follow it through the system, with the audit
    feed and the API calls shown as they happen.
 4. **Scans**: open the result: per-record verdicts, which rule fired and why, and downloads of the approved dataset,
@@ -107,7 +106,7 @@ button, which publishes an example without an LLM (marked "hand-checked example 
 
 FastAPI · Polars · spaCy · RapidOCR · React + TypeScript (Vite) · Postgres + Auth + object storage (Supabase) ·
 Docker · Render (API) · Vercel (web app). LLMs: gpt-oss-120b (extraction) and Qwen 3.8 27B (independent check) on
-Groq, Gemini as a backup.
+Groq, Gemini as a backup when run locally.
 
 ---
 
@@ -188,11 +187,12 @@ PDF/DOCX/image ─▶ parse (OCR) ─▶ LLM rules ×3 ─▶ vote  CSV/XLSX/Par
 * The workspace lives in the browser's storage: clearing the site's data starts a new, empty workspace.
 * Free LLM capacity is shared, so each workspace may upload `POLICY_UPLOADS_PER_DAY` policies a day (default 3).
   Adding an example uses no LLM and doesn't count.
-* **Own API keys:** a visitor can instead compile on their own free keys (Groq required, because Gate 3's trusted
-  check model runs on Groq; Gemini optional). The keys stay in the browser's local storage and are sent only with
-  policy uploads, as the `X-Groq-Key` / `X-Gemini-Key` headers. The server checks them with one model-list call, uses
-  them for that upload only, and never stores them: they are blanked out of error messages and of every server log
-  line while the job runs. Such uploads don't count toward the daily limit (`tests/test_own_keys.py`).
+* **Own API key:** a visitor can instead compile on their own free Groq key (Groq, because Gate 3's trusted check
+  model runs there). The key stays in the browser's local storage and is sent only with policy uploads, as the
+  `X-Groq-Key` header. The server checks it with one model-list call, uses it for that upload only, and never stores
+  it: it is blanked out of error messages and of every server log line while the job runs. Such uploads don't count
+  toward the daily limit (`tests/test_own_keys.py`). The API also accepts an optional `X-Gemini-Key` backup, but the
+  web app doesn't offer it, because Gemini refuses calls from the live server's region (see below).
 * With `AUTH=none` (the default without `SUPABASE_URL`), everyone shares the workspace `local`.
 
 ## Layout
@@ -218,6 +218,10 @@ PDF/DOCX/image ─▶ parse (OCR) ─▶ LLM rules ×3 ─▶ vote  CSV/XLSX/Par
 
 `LLM_PROVIDER` is a fallback chain (default `groq,gemini`). A provider with no key, not running, or
 out of quota is skipped.
+
+**On the live demo the chain is Groq only.** It runs on Render's Singapore region, and Gemini's API answers calls
+from there with "User location is not supported". The Gemini backup works when you run the app yourself from a
+supported location.
 
 * **Groq (first choice):** free hosted open-weight models. gpt-oss-120b extracts the rules, and Qwen 3.8 27B, a
   different model family, runs the independent check (Gate 3).
@@ -353,7 +357,7 @@ hand-checked ones.
 Browser ──▶ Vercel (static React app; never sleeps, deploys in ~30 s)
    │            └── Supabase Auth: anonymous sign-in, one private workspace per browser
    └──────▶ Render web service (Docker: FastAPI; the image still contains the web app, so it also runs alone)
-                 ├── Groq (gpt-oss-120b + Qwen), Gemini backup ◀── policy text only
+                 ├── Groq (gpt-oss-120b + Qwen)   ◀── policy text only
                  ├── Supabase Postgres  ◀── rule sets, runs, exceptions, append-only audit log (per workspace)
                  └── Supabase Storage   ◀── approved datasets, evidence, manifests (private bucket)
 ```
@@ -410,8 +414,8 @@ Free-tier limits to know about:
 * Supabase free: 500 MB database and 1 GB file storage. The project **pauses after a week without activity**
   (resume it from the dashboard); the step 8 job keeps it active. Anonymous sign-ins are rate limited per IP address
   (30 an hour by default).
-* Groq free: per-minute token limits. A policy compile may pause for up to a minute between calls, and it falls
-  back to Gemini when Groq's limit is reached.
+* Groq free: per-minute token limits. A policy compile may pause for up to a minute between calls, and it
+  falls back to Gemini when Groq's limit is reached (only outside Render's Singapore region; see the LLM section).
 
 ## Licence
 
